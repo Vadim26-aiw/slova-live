@@ -284,17 +284,20 @@ io.on('connection', function(s) {
   s.on('hint', function() {
     openHints(1, 'Підказка');
   });
-  s.on('skip', function() {
+s.on('skip', function() {
     nextLevel();
   });
   s.on('reset', function() {
     topPlayers = {};
+    lvlIdx = 0;
+    solvedWords = {};
+    hintLetters = {};
     io.emit('state', getState());
   });
 });
 
 connectTikTok(username);
-const PORT = process.env.PORT ? process.env.PORT : 3000;
+const PORT = process.env.PORT || 3000;
 server.listen(PORT, function() {
   console.log('Server started on port ' + PORT);
 });
