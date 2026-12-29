@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e1b4b">
+  <link rel="manifest" href="/manifest.json">
+  <title>Слова LIVE</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { background: #0f172a; color: #fff; height: 100%; overflow: hidden; touch-action: manipulation; }
+    body { display: flex; flex-direction: column; padding: 12px 14px 23vh 14px; }
+    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; z-index: 50; }
+    .badge { padding: 6px 10px; border-radius: 20px; background: #1e293b; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+    .dot.on { background: #22c55e; }
+    .btn { background: #334155; border: 1px solid #64748b; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn:active { background: #475569; }
+    #menu { display: none; background: #1e293b; border: 1px solid #475569; border-radius: 12px; padding: 10px; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; z-index: 60; }
+    #menu.open { display: flex; }
+    #menu input { flex: 1 1 130px; padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; }
+    .top-box { background: #1e293b; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+    .top-head { font-size: 11px; color: #fbbf24; font-weight: 800; display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 3px 6px; background: #0f172a; border-radius: 6px; margin-top: 3px; }
+    .top-user { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+    .ava { width: 18px; height: 18px; border-radius: 50%; background: #4f46e5; object-fit: cover; }
+    .grid { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 7px; }
+    .row { display: flex; align-items: center; gap: 5px; }
+    .cell { width: 34px; height: 34px; border-radius: 8px; background: #1e293b; border: 1.5px solid #475569; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; }
+    .cell.ok { background: #16a34a; border-color: #86efac; }
+    .cell.hint { background: #854d0e; border-color: #fbbf24; color: #fde047; }
+    .tag { font-size: 11px; background: #14532d; padding: 2px 6px; border-radius: 8px; color: #bbf7d0; max-width: 85px; overflow: hidden; white-space: nowrap; }
+    .info { text-align: center; font-size: 12px; background: #1e1b4b; border: 1px solid #4f46e5; padding: 5px 10px; border-radius: 20px; margin: 6px auto; }
+    .info b { color: #fbbf24; }
+    .wheel { position: relative; width: 160px; height: 160px; margin: 4px auto 0 auto; border-radius: 50%; background: #1e1b4b; border: 2px solid #6366f1; flex-shrink: 0; }
+    .let { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: #4f46e5; border: 2px solid #c7d2fe; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; transform: translate(-50%, -50%); }
+    #toast { position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%); background: #0f172a; border: 2px solid #fbbf24; padding: 12px 18px; border-radius: 14px; font-weight: 800; display: none; z-index: 100; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div class="badge"><div class="dot" id="dot"></div><span id="st">Запуск...</span></div>
+    <div><span id="lvl" style="font-size:12px; font-weight:700; margin-right:6px;">1/10</span><button type="button" class="btn" id="bMenu">Меню</button></div>
+  </div>
+  <div id="menu">
+    <input type="text" id="inp" value="gift_power">
+    <button type="button" class="btn" id="bConn" style="background:#16a34a;">Підключити</button>
+    <button type="button" class="btn" id="bHint">+1 Літера</button>
+    <button type="button" class="btn" id="bSkip">Далі</button>
+    <button type="button" class="btn" id="bReset" style="background:#dc2626;">Скинути ТОП</button>
+  </div>
+  <div class="top-box">
+    <div class="top-head"><span>ТОП-5 ГРАВЦІВ</span><span>СЛІВ</span></div>
+    <div id="topList"><div style="font-size:12px; color:#94a3b8; text-align:center;">Пиши слова у чат!</div></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="info">Пиши слова в чат! | <b>1 монета = 1 літера</b></div>
+  <div class="wheel" id="wheel"></div>
+  <div id="toast"></div>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
+    var s = io();
+    var g = function(id) { return document.getElementById(id); };
+    g('bMenu').onclick = function() { g('menu').classList.toggle('open'); };
+    g('bConn').onclick = function() { s.emit('connect_tt', g('inp').value); g('menu').classList.remove('open'); };
+    g('bHint').onclick = function() { s.emit('hint'); };
+    g('bSkip').onclick = function() { s.emit('skip'); };
+    g('bReset').onclick = function() { s.emit('reset'); };
+
+    s.on('status', function(d) {
+      g('dot').className = d.ok ? 'dot on' : 'dot';
+      g('st').innerText = d.text;
+    });
+
+    s.on('toast', function(txt) {
+      g('toast').innerText = txt;
+      g('toast').style.display = 'block';
+      setTimeout(function() { g('toast').style.display = 'none'; }, 2200);
+    });
+
+    s.on('state', function(st) {
+      g('lvl').innerText = st.level + '/' + st.total;
+      if (st.connected) { g('dot').className = 'dot on'; g('st').innerText = '@' + st.username; }
+      g('topList').innerHTML = st.top5.length ? st.top5.map(function(u, i) {
+        var img = u.avatar ? '<img class="ava" src="' + u.avatar + '">' : '<div class="ava"></div>';
+        return '<div class="top-row"><div class="top-user"><b>' + (i + 1) + '.</b>' + img + '<span>' + u.nick + '</span></div><b>' + u.score + '</b></div>';
+      }).join('') : '<div style="font-size:12px; color:#94a3b8; text-align:center;">Пиши слова у чат!</div>';
+
+      g('grid').innerHTML = st.words.map(function(w) {
+        var cells = w.word.split('').map(function(c, i) {
+          if (w.solved) return '<div class="cell ok">' + c + '</div>';
+          if (w.hints.indexOf(i) !== -1) return '<div class="cell hint">' + c + '</div>';
+          return '<div class="cell"></div>';
+        }).join('');
+        return '<div class="row">' + cells + (w.solved ? '<div class="tag">' + w.solver + '</div>' : '') + '</div>';
+      }).join('');
+
+      var wh = g('wheel'); wh.innerHTML = '';
+      st.letters.forEach(function(l, i) {
+        var a = (i / st.letters.length) * Math.PI * 2 - Math.PI / 2;
+        var d = document.createElement('div');
+        d.className = 'let';
+        d.style.left = (80 + 54 * Math.cos(a)) + 'px';
+        d.style.top = (80 + 54 * Math.sin(a)) + 'px';
+        d.innerText = l;
+        wh.appendChild(d);
+      });
+    });
+  </script>
+</body>
+</html>
