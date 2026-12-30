@@ -238,9 +238,8 @@ function connectTikTok(name) {
     });
 
   function handleChat(d) {
-    console.log('RAW CHAT:', JSON.stringify(d));
     const u = d.user ? d.user : d;
-    const text = d.comment ? d.comment : (d.text ? d.text : '');
+    const text = d.content ? d.content : (d.comment ? d.comment : (d.text ? d.text : ''));
     checkWord(text, u);
   }
 
