@@ -237,12 +237,13 @@ function connectTikTok(name) {
       io.emit('state', getState());
     });
 
-  tiktok.on(WebcastEvent.CHAT, function(d) {
+  function handleChat(d) {
     const u = d.user ? d.user : d;
+    console.log('CHAT:', u.nickname, '->', d.comment);
     checkWord(d.comment, u);
-  });
+  }
 
-  tiktok.on(WebcastEvent.GIFT, function(d) {
+  function handleGift(d) {
     if (d.giftType === 1 && !d.repeatEnd) return;
     const u = d.user ? d.user : d;
     const g = d.giftDetails ? d.giftDetails : d;
@@ -267,8 +268,15 @@ function connectTikTok(name) {
       donorName = u.uniqueId;
     }
 
+    console.log('GIFT:', donorName, 'coins:', coins);
     openHints(coins, donorName);
-  });
+  }
+
+  tiktok.on(WebcastEvent.CHAT, handleChat);
+  tiktok.on('chat', handleChat);
+
+  tiktok.on(WebcastEvent.GIFT, handleGift);
+  tiktok.on('gift', handleGift);
 
   tiktok.on(WebcastEvent.DISCONNECTED, function() {
     connected = false;
